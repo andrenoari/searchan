@@ -235,6 +235,10 @@ def search():
     try:
         response = search_util.generate_response()
     except TorError as e:
+        app.logger.warning(
+            'tor_request_failed error="%s" disable_tor=%s '
+            'search_type="%s" session_id=%s', e.message, e.disable,
+            search_util.search_type, session.get('uuid'))
         session['error_message'] = e.message + (
             "\\n\\nTor config is now disabled!" if e.disable else "")
         session['config']['tor'] = False if e.disable else session['config'][
@@ -251,7 +255,13 @@ def search():
     translate_to = localization_lang.replace('lang_', '')
 
     # Return 503 if temporarily blocked by captcha
-    resp_code = 503 if has_captcha(str(response)) else 200
+    captcha_blocked = has_captcha(str(response))
+    if captcha_blocked:
+        app.logger.warning(
+            'google_captcha_blocked search_type="%s" tor=%s '
+            'session_id=%s', search_util.search_type,
+            g.user_request.tor, session.get('uuid'))
+    resp_code = 503 if captcha_blocked else 200
     response = bold_search_terms(response, query)
     # Feature to display IP address
     if search_util.check_kw_ip():
@@ -363,8 +373,11 @@ def element():
         tmp_mem.seek(0)
 
         return send_file(tmp_mem, mimetype=src_type)
-    except exceptions.RequestException:
-        pass
+    except exceptions.RequestException as e:
+        app.logger.warning(
+            'element_fetch_failed host="%s" type="%s" error="%s" '
+            'session_id=%s', urlparse.urlparse(src_url).netloc, src_type,
+            e, session.get('uuid'))
 
     empty_gif = base64.b64decode(
         'R0lGODlhAQABAIAAAP///////yH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==')

@@ -3,6 +3,7 @@ from datetime import datetime
 import xml.etree.ElementTree as ET
 import random
 import requests
+from flask import current_app
 from requests import Response, ConnectionError
 import urllib.parse as urlparse
 import os
@@ -295,6 +296,9 @@ class Request:
             attempt += 1
             if attempt > 10:
                 raise TorError("Tor query failed -- max attempts exceeded 10")
+            current_app.logger.warning(
+                'tor_captcha_retry attempt=%d max_attempts=%d',
+                attempt, 10)
             return self.send((base_url or self.search_url), query, attempt)
 
         return response
